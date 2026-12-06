@@ -261,7 +261,7 @@ fn show_clickable_notification(
                 .as_ref()
                 .and_then(|value| value.cast::<ToastActivatedEventArgs>().ok())
                 .and_then(|value| value.Arguments().ok())
-                .map(|value| value.to_string())
+                .map(|value| value.to_string_lossy())
                 .filter(|value| !value.is_empty());
             if let Some(native_action) = action {
                 if let Some(action) = DesktopNotificationActionId::from_native_id(&native_action)
