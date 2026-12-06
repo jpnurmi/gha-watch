@@ -48,13 +48,10 @@ pub(crate) fn set_tray_indicator(
         // Linux tray icons are rewritten to disk on every native icon update;
         // skip redundant writes to avoid transient missing-icon fallbacks.
         if should_update_icon {
-            tray.set_icon_with_as_template(
-                Some(tray_icon_for_status(
-                    &next_icon.status,
-                    next_icon.has_unseen_changes,
-                )?),
-                false,
-            )
+            tray.set_icon(Some(tray_icon_for_status(
+                &next_icon.status,
+                next_icon.has_unseen_changes,
+            )?))
             .map_err(|error| error.to_string())?;
 
             let mut current_icon = state.icon.lock().map_err(|error| error.to_string())?;
@@ -92,7 +89,6 @@ fn tray_icon_for_status(status: &str, has_unseen_changes: bool) -> Result<Image<
 pub(crate) fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let tray_builder = TrayIconBuilder::with_id(TRAY_ID)
         .icon(tray_icon_for_status("idle", false)?)
-        .icon_as_template(false)
         .tooltip("GHA Watch")
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
