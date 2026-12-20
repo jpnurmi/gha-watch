@@ -24,7 +24,9 @@
         "transparent": true,
         "backgroundColor": "#00000000",
         "windowEffects": {
-          "effects": ["popover"],
+          "effects": [
+            "popover"
+          ],
           "state": "active",
           "radius": 12
         },
@@ -40,7 +42,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": [
+      "app"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
