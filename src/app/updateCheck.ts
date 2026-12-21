@@ -10,13 +10,18 @@ export type UpdateCheckCoordinator = {
   stop(): void;
 };
 
+export type LatestRelease = {
+  sha: string;
+  tag: string;
+};
+
 export type UpdateCheckDependencies = {
   clearTimeout(timeout: Timeout): void;
-  fetchLatestSha(): Promise<string>;
+  fetchLatestRelease(): Promise<LatestRelease>;
   getBuildSha(): Promise<string>;
   isAncestor(ancestorSha: string, descendantSha: string): Promise<boolean>;
   now(): number;
-  onAvailabilityChanged(available: boolean): void;
+  onAvailabilityChanged(tag: string | undefined): void;
   reportError(error: unknown): void;
   setTimeout(callback: () => void, delay: number): Timeout;
 };
@@ -29,7 +34,7 @@ export function createUpdateCheckCoordinator(
   let dailyTimeout: Timeout | undefined;
   let resumeTimeout: Timeout | undefined;
   let nextResumeProbeAt = 0;
-  let available = false;
+  let availableTag: string | undefined;
   let stopped = true;
 
   function checkNow(): Promise<void> {
@@ -40,18 +45,20 @@ export function createUpdateCheckCoordinator(
     check = (async () => {
       try {
         buildSha ??= deps.getBuildSha();
-        const [built, latest] = await Promise.all([buildSha, deps.fetchLatestSha()]);
+        const [built, latest] = await Promise.all([buildSha, deps.fetchLatestRelease()]);
 
-        if (!isSha1(built) || !isSha1(latest)) {
+        if (!isSha1(built) || !isSha1(latest.sha) || !latest.tag) {
           return;
         }
 
-        const nextAvailable = built.toLowerCase() !== latest.toLowerCase()
-          && await deps.isAncestor(built, latest);
+        const nextTag = built.toLowerCase() !== latest.sha.toLowerCase()
+          && await deps.isAncestor(built, latest.sha)
+          ? latest.tag
+          : undefined;
 
-        if (nextAvailable !== available) {
-          available = nextAvailable;
-          deps.onAvailabilityChanged(available);
+        if (nextTag !== availableTag) {
+          availableTag = nextTag;
+          deps.onAvailabilityChanged(availableTag);
         }
       } catch (error) {
         deps.reportError(error);

@@ -7,6 +7,7 @@ import {
   fetchOpenPullRequestsWithChecks,
   fetchPullRequestDetails,
   fetchRateLimit,
+  fetchLatestReleaseTag,
   fetchRepositoryCommitSha,
   fetchRepositoryDefaultBranchCiStatus,
   fetchRepositoryDefaultBranch,
@@ -959,6 +960,25 @@ describe("repository metadata requests", () => {
       expect(icon).resolves.toBe(avatarUrl),
     ]);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("fetchLatestReleaseTag", () => {
+  it("fetches the latest release tag via gh api", async () => {
+    const { executor, calls } = createExecutor({
+      code: 0,
+      stdout: JSON.stringify({ tag_name: "v0.1.0" }),
+      stderr: "",
+    });
+
+    await expect(fetchLatestReleaseTag(
+      { owner: "jpnurmi", repo: "gha-watch" },
+      executor,
+    )).resolves.toBe("v0.1.0");
+    expect(calls).toEqual([{
+      program: "gh",
+      args: ["api", "--include", "repos/jpnurmi/gha-watch/releases/latest"],
+    }]);
   });
 });
 
