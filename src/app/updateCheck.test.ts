@@ -7,16 +7,17 @@ import {
 
 const builtSha = "1111111111111111111111111111111111111111";
 const latestSha = "2222222222222222222222222222222222222222";
+const latestTag = "v0.1.0";
 
 function createCoordinator() {
   let now = 1_000;
   const timeouts: Array<{ callback: () => void; delay: number }> = [];
-  const fetchLatestSha = vi.fn(async () => latestSha);
+  const fetchLatestRelease = vi.fn(async () => ({ sha: latestSha, tag: latestTag }));
   const onAvailabilityChanged = vi.fn();
   const reportError = vi.fn();
   const coordinator = createUpdateCheckCoordinator({
     clearTimeout: vi.fn(),
-    fetchLatestSha,
+    fetchLatestRelease,
     getBuildSha: vi.fn(async () => builtSha),
     isAncestor: vi.fn(async () => true),
     now: () => now,
@@ -30,7 +31,7 @@ function createCoordinator() {
 
   return {
     coordinator,
-    fetchLatestSha,
+    fetchLatestRelease,
     onAvailabilityChanged,
     reportError,
     setNow(value: number) {
@@ -41,14 +42,14 @@ function createCoordinator() {
 }
 
 describe("update check coordinator", () => {
-  it("checks on startup and reports a newer repository SHA", async () => {
-    const { coordinator, fetchLatestSha, onAvailabilityChanged, timeouts } = createCoordinator();
+  it("checks on startup and reports a newer release tag", async () => {
+    const { coordinator, fetchLatestRelease, onAvailabilityChanged, timeouts } = createCoordinator();
 
     coordinator.start();
     await coordinator.checkNow();
 
-    expect(fetchLatestSha).toHaveBeenCalledTimes(1);
-    expect(onAvailabilityChanged).toHaveBeenCalledWith(true);
+    expect(fetchLatestRelease).toHaveBeenCalledTimes(1);
+    expect(onAvailabilityChanged).toHaveBeenCalledWith(latestTag);
     expect(timeouts.map(({ delay }) => delay)).toEqual([
       updateCheckIntervalMs,
       resumeProbeIntervalMs,
@@ -59,7 +60,7 @@ describe("update check coordinator", () => {
     const onAvailabilityChanged = vi.fn();
     const coordinator = createUpdateCheckCoordinator({
       clearTimeout: vi.fn(),
-      fetchLatestSha: vi.fn(async () => builtSha),
+      fetchLatestRelease: vi.fn(async () => ({ sha: builtSha, tag: latestTag })),
       getBuildSha: vi.fn(async () => builtSha),
       isAncestor: vi.fn(async () => true),
       now: () => 0,
@@ -78,7 +79,7 @@ describe("update check coordinator", () => {
     const isAncestor = vi.fn(async () => false);
     const coordinator = createUpdateCheckCoordinator({
       clearTimeout: vi.fn(),
-      fetchLatestSha: vi.fn(async () => latestSha),
+      fetchLatestRelease: vi.fn(async () => ({ sha: latestSha, tag: latestTag })),
       getBuildSha: vi.fn(async () => builtSha),
       isAncestor,
       now: () => 0,
@@ -94,18 +95,18 @@ describe("update check coordinator", () => {
   });
 
   it("checks again each day", async () => {
-    const { coordinator, fetchLatestSha, timeouts } = createCoordinator();
+    const { coordinator, fetchLatestRelease, timeouts } = createCoordinator();
     coordinator.start();
     await coordinator.checkNow();
 
     timeouts.find(({ delay }) => delay === updateCheckIntervalMs)?.callback();
     await coordinator.checkNow();
 
-    expect(fetchLatestSha).toHaveBeenCalledTimes(2);
+    expect(fetchLatestRelease).toHaveBeenCalledTimes(2);
   });
 
   it("checks after a delayed timer signals a system wake", async () => {
-    const { coordinator, fetchLatestSha, setNow, timeouts } = createCoordinator();
+    const { coordinator, fetchLatestRelease, setNow, timeouts } = createCoordinator();
     coordinator.start();
     await coordinator.checkNow();
 
@@ -113,7 +114,31 @@ describe("update check coordinator", () => {
     timeouts.find(({ delay }) => delay === resumeProbeIntervalMs)?.callback();
     await coordinator.checkNow();
 
-    expect(fetchLatestSha).toHaveBeenCalledTimes(2);
+    expect(fetchLatestRelease).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the indicator when no release is available", async () => {
+    const fetchLatestRelease = vi.fn()
+      .mockResolvedValueOnce({ sha: latestSha, tag: latestTag })
+      .mockResolvedValueOnce(undefined);
+    const onAvailabilityChanged = vi.fn();
+    const reportError = vi.fn();
+    const coordinator = createUpdateCheckCoordinator({
+      clearTimeout: vi.fn(),
+      fetchLatestRelease,
+      getBuildSha: vi.fn(async () => builtSha),
+      isAncestor: vi.fn(async () => true),
+      now: () => 0,
+      onAvailabilityChanged,
+      reportError,
+      setTimeout: vi.fn(() => 1 as ReturnType<typeof setTimeout>),
+    });
+
+    await coordinator.checkNow();
+    await coordinator.checkNow();
+
+    expect(onAvailabilityChanged.mock.calls).toEqual([[latestTag], [undefined]]);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it("keeps the current indicator when a check fails", async () => {
@@ -121,7 +146,7 @@ describe("update check coordinator", () => {
     const onAvailabilityChanged = vi.fn();
     const coordinator = createUpdateCheckCoordinator({
       clearTimeout: vi.fn(),
-      fetchLatestSha: vi.fn().mockRejectedValue(new Error("offline")),
+      fetchLatestRelease: vi.fn().mockRejectedValue(new Error("offline")),
       getBuildSha: vi.fn(async () => builtSha),
       isAncestor: vi.fn(async () => true),
       now: () => 0,
@@ -140,7 +165,7 @@ describe("update check coordinator", () => {
     const onAvailabilityChanged = vi.fn();
     const coordinator = createUpdateCheckCoordinator({
       clearTimeout: vi.fn(),
-      fetchLatestSha: vi.fn(async () => latestSha),
+      fetchLatestRelease: vi.fn(async () => ({ sha: latestSha, tag: latestTag })),
       getBuildSha: vi.fn(async () => "unknown"),
       isAncestor: vi.fn(async () => true),
       now: () => 0,

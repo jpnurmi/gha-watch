@@ -100,6 +100,7 @@ import {
   fetchActiveWorkflowRuns,
   fetchAuthoredOpenPullRequests,
   fetchAuthenticatedUserLogin,
+  fetchLatestReleaseTag,
   fetchOpenPullRequests,
   fetchOpenPullRequestsWithChecks,
   fetchPullRequestDetails,
@@ -182,7 +183,7 @@ let isClearMenuOpen = false;
 let isPopupOpen = false;
 let autoStartEnabled = false;
 let autoStartBusy = true;
-let updateAvailable = false;
+let availableUpdate: string | undefined;
 let popupHeight = popupMinHeight;
 const collapsedGroups = createCollapsedGroups();
 let watchMenuId: string | undefined;
@@ -361,18 +362,25 @@ const session = createApplicationSession<WatchTriageState>({
 
 const updateCheck = createUpdateCheckCoordinator({
   clearTimeout: window.clearTimeout.bind(window),
-  async fetchLatestSha() {
-    const defaultBranch = await fetchRepositoryDefaultBranch(updateRepository);
+  async fetchLatestRelease() {
+    const tag = await fetchLatestReleaseTag(updateRepository);
 
-    return fetchRepositoryCommitSha(updateRepository, defaultBranch);
+    if (!tag) {
+      return undefined;
+    }
+
+    return {
+      tag,
+      sha: await fetchRepositoryCommitSha(updateRepository, tag),
+    };
   },
   getBuildSha,
   isAncestor(ancestorSha, descendantSha) {
     return isRepositoryCommitAncestor(updateRepository, ancestorSha, descendantSha);
   },
   now: Date.now,
-  onAvailabilityChanged(available) {
-    updateAvailable = available;
+  onAvailabilityChanged(tag) {
+    availableUpdate = tag;
     render();
     void updateTrayIndicator();
   },
@@ -590,7 +598,7 @@ function renderNow(): void {
   replacePopupHtmlPreservingScroll(app, `
     <section class="shell">
       <header class="header">
-        ${updateAvailable ? `<span class="update-available-label">Update available</span>` : ""}
+        ${availableUpdate ? `<span class="update-available-label">${escapeHtml(availableUpdate)} available</span>` : ""}
         <div class="header-row">
           <div class="header-brand">
             <div class="header-freshness">
@@ -2948,12 +2956,12 @@ function toRepoCiStatusViewModel(status: RepositoryCiStatus): RepoCiStatusViewMo
 
 async function updateTrayIndicator(): Promise<void> {
   const summary = createTrayState(controller.getWatches());
-  const tooltip = updateAvailable ? `${summary.tooltip} · Update available` : summary.tooltip;
+  const tooltip = availableUpdate ? `${summary.tooltip} · ${availableUpdate} available` : summary.tooltip;
 
   await setTrayIndicator(
     summary.status,
     tooltip,
-    summary.hasUnseenChanges || updateAvailable,
+    summary.hasUnseenChanges || Boolean(availableUpdate),
   );
 }
 

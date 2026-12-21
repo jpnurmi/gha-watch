@@ -4,7 +4,7 @@ import { fetchConditionalApiJson } from "../conditionalApi";
 import { assertSuccessfulGhResult, normalizeGhError, parseJson, requiredString } from "../ghProtocol";
 import { createTauriShellExecutor, type ShellExecutor } from "../shell";
 import { normalizeRepositoryCiWorkflowRun, summarizeRepositoryCiStatus } from "./normalize";
-import { type CommitComparisonResponse, type CommitViewResponse, type RepositoryViewResponse, type WorkflowRunsApiResponse } from "./responses";
+import { type CommitComparisonResponse, type CommitViewResponse, type ReleaseViewResponse, type RepositoryViewResponse, type WorkflowRunsApiResponse } from "./responses";
 
 const repositoryRequests = new WeakMap<ShellExecutor, Map<string, Promise<RepositoryViewResponse>>>();
 
@@ -32,6 +32,31 @@ export async function fetchRepositoryDefaultBranch(
   } catch (error) {
     throw normalizeGhError(error);
   }
+}
+
+export async function fetchLatestReleaseTag(
+  target: Pick<ParsedWatchTarget, "owner" | "repo">,
+  executor: ShellExecutor = createTauriShellExecutor(),
+): Promise<string | undefined> {
+  try {
+    const release = await fetchConditionalApiJson<ReleaseViewResponse>(executor, [
+      `repos/${target.owner}/${target.repo}/releases/latest`,
+    ]);
+
+    return requiredString(release.tag_name, "repository release tag");
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return undefined;
+    }
+
+    throw normalizeGhError(error);
+  }
+}
+
+function isNotFoundError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+
+  return /\b404\b/.test(message);
 }
 
 export async function fetchRepositoryCommitSha(

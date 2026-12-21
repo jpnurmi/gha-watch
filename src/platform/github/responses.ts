@@ -79,6 +79,10 @@ export type CommitViewResponse = {
   sha?: string;
 };
 
+export type ReleaseViewResponse = {
+  tag_name?: string;
+};
+
 export type CommitComparisonResponse = {
   status?: string;
 };
