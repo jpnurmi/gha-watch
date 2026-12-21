@@ -17,7 +17,7 @@ export type LatestRelease = {
 
 export type UpdateCheckDependencies = {
   clearTimeout(timeout: Timeout): void;
-  fetchLatestRelease(): Promise<LatestRelease>;
+  fetchLatestRelease(): Promise<LatestRelease | undefined>;
   getBuildSha(): Promise<string>;
   isAncestor(ancestorSha: string, descendantSha: string): Promise<boolean>;
   now(): number;
@@ -47,11 +47,12 @@ export function createUpdateCheckCoordinator(
         buildSha ??= deps.getBuildSha();
         const [built, latest] = await Promise.all([buildSha, deps.fetchLatestRelease()]);
 
-        if (!isSha1(built) || !isSha1(latest.sha) || !latest.tag) {
+        if (!isSha1(built) || (latest && (!isSha1(latest.sha) || !latest.tag))) {
           return;
         }
 
-        const nextTag = built.toLowerCase() !== latest.sha.toLowerCase()
+        const nextTag = latest
+          && built.toLowerCase() !== latest.sha.toLowerCase()
           && await deps.isAncestor(built, latest.sha)
           ? latest.tag
           : undefined;

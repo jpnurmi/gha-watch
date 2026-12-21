@@ -117,6 +117,30 @@ describe("update check coordinator", () => {
     expect(fetchLatestRelease).toHaveBeenCalledTimes(2);
   });
 
+  it("clears the indicator when no release is available", async () => {
+    const fetchLatestRelease = vi.fn()
+      .mockResolvedValueOnce({ sha: latestSha, tag: latestTag })
+      .mockResolvedValueOnce(undefined);
+    const onAvailabilityChanged = vi.fn();
+    const reportError = vi.fn();
+    const coordinator = createUpdateCheckCoordinator({
+      clearTimeout: vi.fn(),
+      fetchLatestRelease,
+      getBuildSha: vi.fn(async () => builtSha),
+      isAncestor: vi.fn(async () => true),
+      now: () => 0,
+      onAvailabilityChanged,
+      reportError,
+      setTimeout: vi.fn(() => 1 as ReturnType<typeof setTimeout>),
+    });
+
+    await coordinator.checkNow();
+    await coordinator.checkNow();
+
+    expect(onAvailabilityChanged.mock.calls).toEqual([[latestTag], [undefined]]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("keeps the current indicator when a check fails", async () => {
     const reportError = vi.fn();
     const onAvailabilityChanged = vi.fn();

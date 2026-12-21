@@ -365,6 +365,10 @@ const updateCheck = createUpdateCheckCoordinator({
   async fetchLatestRelease() {
     const tag = await fetchLatestReleaseTag(updateRepository);
 
+    if (!tag) {
+      return undefined;
+    }
+
     return {
       tag,
       sha: await fetchRepositoryCommitSha(updateRepository, tag),

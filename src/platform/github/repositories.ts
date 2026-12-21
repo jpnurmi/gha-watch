@@ -37,7 +37,7 @@ export async function fetchRepositoryDefaultBranch(
 export async function fetchLatestReleaseTag(
   target: Pick<ParsedWatchTarget, "owner" | "repo">,
   executor: ShellExecutor = createTauriShellExecutor(),
-): Promise<string> {
+): Promise<string | undefined> {
   try {
     const release = await fetchConditionalApiJson<ReleaseViewResponse>(executor, [
       `repos/${target.owner}/${target.repo}/releases/latest`,
@@ -45,8 +45,18 @@ export async function fetchLatestReleaseTag(
 
     return requiredString(release.tag_name, "repository release tag");
   } catch (error) {
+    if (isNotFoundError(error)) {
+      return undefined;
+    }
+
     throw normalizeGhError(error);
   }
+}
+
+function isNotFoundError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+
+  return /\b404\b/.test(message);
 }
 
 export async function fetchRepositoryCommitSha(

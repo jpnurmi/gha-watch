@@ -980,6 +980,19 @@ describe("fetchLatestReleaseTag", () => {
       args: ["api", "--include", "repos/jpnurmi/gha-watch/releases/latest"],
     }]);
   });
+
+  it("reports no release when the latest release is missing", async () => {
+    const { executor } = createExecutor({
+      code: 1,
+      stdout: "",
+      stderr: "gh: Not Found (HTTP 404)",
+    });
+
+    await expect(fetchLatestReleaseTag(
+      { owner: "jpnurmi", repo: "gha-watch" },
+      executor,
+    )).resolves.toBeUndefined();
+  });
 });
 
 describe("fetchRepositoryCommitSha", () => {
