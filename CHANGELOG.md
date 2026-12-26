@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/jpnurmi/gha-watch/compare/v0.1.0...v0.2.0) (2026-12-26)
+
+
+### Features
+
+* **update-check:** show latest release tag ([#258](https://github.com/jpnurmi/gha-watch/issues/258)) ([649a01e](https://github.com/jpnurmi/gha-watch/commit/649a01e09551a25de389fa9f6173614a05ce0782))
+
 ## 0.1.0 (2026-12-20)
 
 
